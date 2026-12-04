@@ -102,7 +102,7 @@ def speak_on_robot(
         unregister_live_stream(stream_id)
 
 
-def attach_lease(client: StackchanClient, *, mode: str = "", context: str = "", ttl_ms: int = LEASE_TTL_MS) -> bool:
+def attach_lease(client: StackchanClient, *, mode: str = "", context: str = "", ttl_ms: int = LEASE_TTL_MS) -> tuple[bool, bool]:
     body: dict = {"ttl_ms": ttl_ms}
     if mode:
         body["mode"] = mode
@@ -110,9 +110,16 @@ def attach_lease(client: StackchanClient, *, mode: str = "", context: str = "", 
         body["context"] = context
     try:
         resp = client.request("post", f"{client.base_url}/mcp/attach", json_body=body, timeout=3.0)
-        return 200 <= resp.status_code < 300
+        if not (200 <= resp.status_code < 300):
+            return False, False
+        data = {}
+        with suppress(Exception):
+            data = resp.json()
+        if data.get("ended"):
+            return False, True
+        return bool(data.get("attached", True)), False
     except Exception:
-        return False
+        return False, False
 
 
 def detach_lease(client: StackchanClient) -> None:
@@ -143,7 +150,10 @@ def main() -> None:
 
     def _heartbeat() -> None:
         while not stop_evt.wait(HEARTBEAT_INTERVAL_SEC):
-            attach_lease(client, ttl_ms=LEASE_TTL_MS)
+            _ok, ended = attach_lease(client, ttl_ms=LEASE_TTL_MS)
+            if ended:
+                stop_evt.set()
+                return
 
     def _on_signal(_sig, _frame) -> None:
         stop_evt.set()
@@ -178,7 +188,8 @@ def main() -> None:
             attach_lease(client, mode="engineer", ttl_ms=LEASE_TTL_MS)
             speak_on_robot(client, config, live_port, args.say, lang=args.lang, wait_reply=False)
 
-        if not attach_lease(client, mode="live", context=args.context.strip(), ttl_ms=LEASE_TTL_MS):
+        ok, _ended = attach_lease(client, mode="live", context=args.context.strip(), ttl_ms=LEASE_TTL_MS)
+        if not ok:
             print("[stackchan_bridge] ERROR: Could not reach unified AppGemini at /mcp/attach.", flush=True)
             sys.exit(2)
 
@@ -187,6 +198,9 @@ def main() -> None:
         while not stop_evt.is_set():
             try:
                 esc = client.request("get", f"{client.base_url}/mcp/escalation", timeout=2.5).json()
+                if esc.get("ended"):
+                    print("\n[ENDED] User suspended/closed Antigravity session on StackChan.", flush=True)
+                    return
                 if esc.get("ready"):
                     task = (esc.get("task") or "User requested technical assistance").strip()
                     user_txt = (esc.get("user_text") or "").strip()
