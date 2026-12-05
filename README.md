@@ -10,6 +10,7 @@
 [![Firmware](https://img.shields.io/badge/Firmware-StackChan%20Community%20Suite-0071C5)](https://github.com/NicolasChicunque/StackChan)
 [![MCP](https://img.shields.io/badge/MCP-Server%20%2B%20Plugin-5d5bd6)](https://modelcontextprotocol.io)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
+[![Built with AI-Assisted](https://img.shields.io/badge/Built%20with-AI--Assisted-7c3aed)](#about--support)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 [How It Works](#how-it-works) · [Quick Start](#quick-start-antigravity-plugin) · [MCP Tools](#mcp-tools) · [Privacy](#privacy--security) · [Support](#about--support)
